@@ -10,6 +10,8 @@ import {
 } from "../services/cloudinary.service"
 import type { RequestWithPhoto } from "../middleware/upload.middleware"
 import { canTransitionMatch, illegalTransitionMessage } from '../lib/statusTransitions'
+import bcrypt from 'bcryptjs'
+import crypto from 'crypto'
 
 const getProfile = async (req: Request, res: Response) => {
 
@@ -180,11 +182,21 @@ const getRequests = async (req: Request, res: Response) => {
 
         // strip donor contact info unless the match is ACCEPTED and the
         // donor has explicitly opted in to sharing it
+        const candidateAccessesToLog: { hospitalId: string; donorId: string; requestId: string }[] = []
+
         const sanitized = requests.map(request => ({
             ...request,
             matches: request.matches.map(match => {
                 const canShowContact =
                     match.status === 'ACCEPTED' && match.donor.shareContactInfo
+
+                if (canShowContact) {
+                    candidateAccessesToLog.push({
+                        hospitalId: hospital.id,
+                        donorId: match.donorId,
+                        requestId: request.id
+                    })
+                }
 
                 return {
                     id: match.id,
@@ -200,6 +212,13 @@ const getRequests = async (req: Request, res: Response) => {
                 }
             })
         }))
+
+        // Log candidate access audit records asynchronously (best-effort)
+        if (candidateAccessesToLog.length > 0) {
+            prisma.candidateListAccess.createMany({
+                data: candidateAccessesToLog
+            }).catch(err => console.error('Failed to log candidate list access:', err))
+        }
 
         res.status(200).json({ message: "Requests fetched successfully", requests: sanitized })
 
@@ -565,5 +584,244 @@ const savePushToken = async (req: Request, res: Response) => {
   }
 }
 
+const createStaffAccount = async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.userId
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' })
 
-export { getProfile, updateProfile, getInventory, updateInventory, getRequests, createHospitalProfile, getAnalytics, fulfillRequest, reportNoShow, savePushToken }
+        const hospital = await prisma.hospital.findUnique({ where: { userId } })
+        if (!hospital) return res.status(404).json({ message: 'Hospital not found' })
+
+        if (!hospital.verified) {
+            return res.status(403).json({
+                message: 'Your hospital must be verified by an administrator before you can create staff accounts.'
+            })
+        }
+
+        const { name, email, phone, password } = req.body
+
+        if (!name || typeof name !== 'string' || !name.trim()) {
+            return res.status(400).json({ message: 'Staff member name is required' })
+        }
+
+        if (!email || typeof email !== 'string' || !email.trim()) {
+            return res.status(400).json({ message: 'Staff member email is required' })
+        }
+
+        const normalizedEmail = email.trim().toLowerCase()
+        const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } })
+        if (existingUser) {
+            return res.status(400).json({ message: 'An account with this email already exists' })
+        }
+
+        // Generate password if not supplied (min 8 chars if supplied)
+        let rawPassword = (password && typeof password === 'string' && password.trim().length >= 8)
+            ? password.trim()
+            : crypto.randomBytes(6).toString('hex') + '!1A'
+
+        const salt = bcrypt.genSaltSync(10)
+        const hashedPassword = bcrypt.hashSync(rawPassword, salt)
+
+        // Hospital's city is inherited by staff
+        const hospitalUser = await prisma.user.findUnique({ where: { id: userId } })
+        const staffCity = hospitalUser?.city || 'Pakistan'
+
+        const newUser = await prisma.user.create({
+            data: {
+                name: name.trim(),
+                email: normalizedEmail,
+                phone: phone ? String(phone).trim() : null,
+                city: staffCity,
+                password: hashedPassword,
+                role: 'STAFF',
+            }
+        })
+
+        const newStaff = await prisma.staff.create({
+            data: {
+                userId: newUser.id,
+                createdByHospitalId: hospital.id,
+                createdByAdminId: null, // Provenance invariant: exactly one must be set
+            }
+        })
+
+        res.status(201).json({
+            message: 'Staff account created successfully',
+            staff: {
+                id: newStaff.id,
+                userId: newUser.id,
+                name: newUser.name,
+                email: newUser.email,
+                phone: newUser.phone,
+                role: newUser.role,
+                tempPassword: rawPassword,
+                createdAt: newStaff.createdAt,
+            }
+        })
+    } catch (error) {
+        console.error('Create hospital staff error:', error)
+        res.status(500).json({ message: 'Internal server error' })
+    }
+}
+
+const getHospitalStaff = async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.userId
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' })
+
+        const hospital = await prisma.hospital.findUnique({ where: { userId } })
+        if (!hospital) return res.status(404).json({ message: 'Hospital not found' })
+
+        const staffMembers = await prisma.staff.findMany({
+            where: { createdByHospitalId: hospital.id },
+            include: {
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        phone: true,
+                        city: true,
+                        role: true,
+                        createdAt: true,
+                    }
+                },
+                _count: {
+                    select: {
+                        registrations: true
+                    }
+                }
+            },
+            orderBy: { createdAt: 'desc' }
+        })
+
+        const formatted = staffMembers.map(s => ({
+            id: s.id,
+            userId: s.user.id,
+            name: s.user.name,
+            email: s.user.email,
+            phone: s.user.phone,
+            city: s.user.city,
+            role: s.user.role,
+            isActive: s.isActive,
+            totalDonorsRegistered: s._count.registrations,
+            createdAt: s.createdAt,
+        }))
+
+        res.status(200).json({ staff: formatted })
+    } catch (error) {
+        console.error('Get hospital staff error:', error)
+        res.status(500).json({ message: 'Internal server error' })
+    }
+}
+
+const updateHospitalStaff = async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.userId
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' })
+
+        const hospital = await prisma.hospital.findUnique({ where: { userId } })
+        if (!hospital) return res.status(404).json({ message: 'Hospital not found' })
+
+        const staffId = req.params.id as string
+        const staff = await prisma.staff.findUnique({
+            where: { id: staffId },
+            include: { user: true }
+        })
+
+        if (!staff || staff.createdByHospitalId !== hospital.id) {
+            return res.status(404).json({ message: 'Staff member not found under this hospital' })
+        }
+
+        const { name, phone, email, password } = req.body
+
+        const updateData: any = {}
+        if (name && typeof name === 'string' && name.trim()) updateData.name = name.trim()
+        if (phone !== undefined) updateData.phone = phone ? String(phone).trim() : null
+        if (email && typeof email === 'string' && email.trim()) {
+            const normalizedEmail = email.trim().toLowerCase()
+            if (normalizedEmail !== staff.user.email) {
+                const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } })
+                if (existing) {
+                    return res.status(400).json({ message: 'A user with this email already exists' })
+                }
+                updateData.email = normalizedEmail
+            }
+        }
+        if (password && typeof password === 'string' && password.trim().length >= 6) {
+            const salt = bcrypt.genSaltSync(10)
+            updateData.password = bcrypt.hashSync(password.trim(), salt)
+        }
+
+        const updatedUser = await prisma.user.update({
+            where: { id: staff.userId },
+            data: updateData,
+            select: { id: true, name: true, email: true, phone: true, city: true, role: true }
+        })
+
+        res.status(200).json({
+            message: 'Staff member updated successfully',
+            staff: {
+                id: staff.id,
+                userId: updatedUser.id,
+                name: updatedUser.name,
+                email: updatedUser.email,
+                phone: updatedUser.phone,
+                city: updatedUser.city,
+                role: updatedUser.role,
+                isActive: staff.isActive,
+            }
+        })
+    } catch (error) {
+        console.error('Update hospital staff error:', error)
+        res.status(500).json({ message: 'Internal server error' })
+    }
+}
+
+const deleteHospitalStaff = async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.userId
+        if (!userId) return res.status(401).json({ message: 'Unauthorized' })
+
+        const hospital = await prisma.hospital.findUnique({ where: { userId } })
+        if (!hospital) return res.status(404).json({ message: 'Hospital not found' })
+
+        const staffId = req.params.id as string
+        const staff = await prisma.staff.findUnique({
+            where: { id: staffId },
+            include: { user: true }
+        })
+
+        if (!staff || staff.createdByHospitalId !== hospital.id) {
+            return res.status(404).json({ message: 'Staff member not found under this hospital' })
+        }
+
+        // Deactivate staff so they can no longer log in, while preserving registration history for Admin audit logs
+        await prisma.staff.update({
+            where: { id: staffId },
+            data: { isActive: false }
+        })
+
+        res.status(200).json({ message: 'Staff member deactivated and removed from active roster. History preserved for audit.' })
+    } catch (error) {
+        console.error('Delete hospital staff error:', error)
+        res.status(500).json({ message: 'Internal server error' })
+    }
+}
+
+export {
+    getProfile,
+    updateProfile,
+    getInventory,
+    updateInventory,
+    getRequests,
+    createHospitalProfile,
+    getAnalytics,
+    fulfillRequest,
+    reportNoShow,
+    savePushToken,
+    createStaffAccount,
+    getHospitalStaff,
+    updateHospitalStaff,
+    deleteHospitalStaff,
+}

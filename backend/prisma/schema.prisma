@@ -106,6 +106,7 @@ model Staff {
   userId              String                    @unique
   createdByHospitalId String?
   createdByAdminId    String?
+  isActive            Boolean                   @default(true)
   createdAt           DateTime                  @default(now())
   updatedAt           DateTime                  @updatedAt
   user                User                      @relation("StaffUser", fields: [userId], references: [id], onDelete: Cascade)

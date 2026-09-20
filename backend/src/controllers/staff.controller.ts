@@ -283,3 +283,127 @@ export const getStaffProfile = async (req: Request, res: Response) => {
     res.status(500).json({ message: 'Internal server error' })
   }
 }
+
+export const updateWalkinDonor = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' })
+    }
+
+    const staff = await prisma.staff.findUnique({
+      where: { userId }
+    })
+
+    if (!staff || !staff.isActive) {
+      return res.status(403).json({ message: 'Staff profile not found or deactivated' })
+    }
+
+    const donorId = req.params.donorId as string
+
+    const registration = await prisma.staffDonorRegistration.findFirst({
+      where: { staffId: staff.id, donorId },
+      include: { donor: { include: { user: true } } }
+    })
+
+    if (!registration) {
+      return res.status(404).json({ message: 'Donor registration not found under your staff account' })
+    }
+
+    const { name, phone, bloodGroup, city, area, isAvailable, shareContactInfo, password } = req.body
+
+    const userUpdate: any = {}
+    if (name && typeof name === 'string' && name.trim()) userUpdate.name = name.trim()
+    if (phone && typeof phone === 'string' && phone.trim()) userUpdate.phone = phone.trim()
+    if (city && typeof city === 'string' && city.trim()) userUpdate.city = city.trim()
+    if (password && typeof password === 'string' && password.trim().length >= 6) {
+      const salt = bcrypt.genSaltSync(10)
+      userUpdate.password = bcrypt.hashSync(password.trim(), salt)
+    }
+
+    if (Object.keys(userUpdate).length > 0) {
+      await prisma.user.update({
+        where: { id: registration.donor.userId },
+        data: userUpdate
+      })
+    }
+
+    const donorUpdate: any = {}
+    if (bloodGroup && VALID_BLOOD_GROUPS.includes(bloodGroup)) donorUpdate.bloodGroup = bloodGroup
+    if (area !== undefined) donorUpdate.area = String(area).trim()
+    if (isAvailable !== undefined) donorUpdate.isAvailable = Boolean(isAvailable)
+    if (shareContactInfo !== undefined) donorUpdate.shareContactInfo = Boolean(shareContactInfo)
+
+    if (Object.keys(donorUpdate).length > 0) {
+      await prisma.donor.update({
+        where: { id: donorId },
+        data: donorUpdate
+      })
+    }
+
+    const updatedDonor = await prisma.donor.findUnique({
+      where: { id: donorId },
+      include: { user: true }
+    })
+
+    res.status(200).json({
+      message: 'Walk-in donor updated successfully',
+      donor: {
+        id: updatedDonor?.id,
+        userId: updatedDonor?.userId,
+        name: updatedDonor?.user?.name,
+        email: updatedDonor?.user?.email,
+        phone: updatedDonor?.user?.phone,
+        city: updatedDonor?.user?.city,
+        area: updatedDonor?.area,
+        bloodGroup: updatedDonor?.bloodGroup,
+        commitmentScore: updatedDonor?.commitmentScore,
+        isAvailable: updatedDonor?.isAvailable,
+        shareContactInfo: updatedDonor?.shareContactInfo,
+      }
+    })
+  } catch (error) {
+    console.error('Update walk-in donor error:', error)
+    res.status(500).json({ message: 'Internal server error' })
+  }
+}
+
+export const deleteWalkinDonor = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?.userId
+    if (!userId) {
+      return res.status(401).json({ message: 'Unauthorized' })
+    }
+
+    const staff = await prisma.staff.findUnique({
+      where: { userId }
+    })
+
+    if (!staff || !staff.isActive) {
+      return res.status(403).json({ message: 'Staff profile not found or deactivated' })
+    }
+
+    const donorId = req.params.donorId as string
+
+    const registration = await prisma.staffDonorRegistration.findFirst({
+      where: { staffId: staff.id, donorId },
+      include: { donor: true }
+    })
+
+    if (!registration) {
+      return res.status(404).json({ message: 'Donor registration not found under your staff account' })
+    }
+
+    // Cascade delete donor records sequentially
+    await prisma.staffDonorRegistration.deleteMany({ where: { donorId } })
+    await prisma.candidateListAccess.deleteMany({ where: { donorId } })
+    await prisma.match.deleteMany({ where: { donorId } })
+    await prisma.donor.delete({ where: { id: donorId } })
+    await prisma.user.delete({ where: { id: registration.donor.userId } })
+
+    res.status(200).json({ message: 'Walk-in donor deleted successfully' })
+  } catch (error) {
+    console.error('Delete walk-in donor error:', error)
+    res.status(500).json({ message: 'Internal server error' })
+  }
+}

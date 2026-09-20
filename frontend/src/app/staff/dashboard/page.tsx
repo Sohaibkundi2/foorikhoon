@@ -20,6 +20,11 @@ import {
   MapPin,
   Phone,
   Plus,
+  Pencil,
+  Trash2,
+  X,
+  Eye,
+  EyeOff,
   RefreshCw,
   ShieldCheck,
   UserCheck,
@@ -109,6 +114,84 @@ export default function StaffDashboard() {
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [lastRegistered, setLastRegistered] = useState<any | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
+
+  // Edit Donor state
+  const [editingDonor, setEditingDonor] = useState<RegisteredDonor | null>(null)
+  const [editDonorName, setEditDonorName] = useState('')
+  const [editDonorPhone, setEditDonorPhone] = useState('')
+  const [editDonorBloodGroup, setEditDonorBloodGroup] = useState('')
+  const [editDonorCity, setEditDonorCity] = useState('')
+  const [editDonorArea, setEditDonorArea] = useState('')
+  const [editDonorAvailable, setEditDonorAvailable] = useState(true)
+  const [editDonorPassword, setEditDonorPassword] = useState('')
+  const [editDonorSubmitting, setEditDonorSubmitting] = useState(false)
+  const [editDonorError, setEditDonorError] = useState('')
+
+  // Delete Donor state
+  const [donorToDelete, setDonorToDelete] = useState<RegisteredDonor | null>(null)
+  const [deletingDonor, setDeletingDonor] = useState(false)
+  const [deleteDonorError, setDeleteDonorError] = useState('')
+
+  const openEditDonor = (d: RegisteredDonor) => {
+    setEditingDonor(d)
+    setEditDonorName(d.name)
+    setEditDonorPhone(d.phone || '')
+    setEditDonorBloodGroup(d.bloodGroup)
+    setEditDonorCity(d.city)
+    setEditDonorArea(d.area || '')
+    setEditDonorAvailable(d.isAvailable !== false)
+    setEditDonorPassword('')
+    setEditDonorError('')
+  }
+
+  const handleUpdateDonor = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingDonor) return
+    setEditDonorError('')
+    try {
+      setEditDonorSubmitting(true)
+      await api.put(`/api/staff/donors/${editingDonor.donorId}`, {
+        name: editDonorName.trim(),
+        phone: editDonorPhone.trim(),
+        bloodGroup: editDonorBloodGroup,
+        city: editDonorCity.trim(),
+        area: editDonorArea.trim() || undefined,
+        isAvailable: editDonorAvailable,
+        password: editDonorPassword.trim() || undefined,
+      })
+      const donorsRes = await api.get('/api/staff/donors')
+      setDonors(donorsRes.data.donors || [])
+      setEditingDonor(null)
+    } catch (err: any) {
+      console.error('Failed to update donor:', err)
+      setEditDonorError(err?.response?.data?.message || 'Failed to update donor information.')
+    } finally {
+      setEditDonorSubmitting(false)
+    }
+  }
+
+  const openDeleteDonor = (d: RegisteredDonor) => {
+    setDonorToDelete(d)
+    setDeleteDonorError('')
+  }
+
+  const handleDeleteDonor = async () => {
+    if (!donorToDelete) return
+    setDeleteDonorError('')
+    try {
+      setDeletingDonor(true)
+      await api.delete(`/api/staff/donors/${donorToDelete.donorId}`)
+      const donorsRes = await api.get('/api/staff/donors')
+      setDonors(donorsRes.data.donors || [])
+      setDonorToDelete(null)
+    } catch (err: any) {
+      console.error('Failed to delete donor:', err)
+      setDeleteDonorError(err?.response?.data?.message || 'Failed to delete walk-in donor.')
+    } finally {
+      setDeletingDonor(false)
+    }
+  }
 
   useEffect(() => {
     setHydrated(true)
@@ -597,22 +680,30 @@ export default function StaffDashboard() {
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-line bg-surface">
-              <div className="grid grid-cols-[1fr_4rem_6rem] border-b border-line px-4 py-3 font-mono text-[10px] uppercase tracking-widest text-faint sm:grid-cols-[1.2fr_4.5rem_6.5rem_6.5rem_7rem]">
+              <div className="grid grid-cols-[1fr_4rem_6rem] border-b border-line px-4 py-3 font-mono text-[10px] uppercase tracking-widest text-faint sm:grid-cols-[1.2fr_4.5rem_6.5rem_6.5rem_6.5rem_5rem]">
                 <span>Donor</span>
                 <span className="text-center">Group</span>
                 <span className="hidden sm:block">Phone</span>
                 <span className="hidden sm:block">Location</span>
                 <span className="text-right">Registered</span>
+                <span className="text-right">Actions</span>
               </div>
 
               <div className="divide-y divide-line">
                 {donors.map((d) => (
                   <div
                     key={d.registrationId}
-                    className="grid grid-cols-[1fr_4rem_6rem] items-center px-4 py-3.5 sm:grid-cols-[1.2fr_4.5rem_6.5rem_6.5rem_7rem]"
+                    className="grid grid-cols-[1fr_4rem_6rem] items-center px-4 py-3.5 sm:grid-cols-[1.2fr_4.5rem_6.5rem_6.5rem_6.5rem_5rem]"
                   >
                     <div className="min-w-0 pr-3">
-                      <p className="truncate font-semibold text-bone text-sm">{d.name}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate font-semibold text-bone text-sm">{d.name}</p>
+                        {d.isAvailable === false && (
+                          <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1 py-0.2 font-mono text-[8px] uppercase text-amber-300">
+                            Unavailable
+                          </span>
+                        )}
+                      </div>
                       <p className="truncate font-mono text-[11px] text-faint">{d.email}</p>
                     </div>
 
@@ -633,6 +724,25 @@ export default function StaffDashboard() {
                     <div className="text-right font-mono text-[11px] text-faint">
                       {dayjs(d.registeredAt).fromNow()}
                     </div>
+
+                    <div className="flex items-center justify-end gap-1.5 pl-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditDonor(d)}
+                        title="Edit Donor"
+                        className="rounded p-1.5 text-mute hover:text-bone hover:bg-raised transition-colors cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openDeleteDonor(d)}
+                        title="Delete Donor"
+                        className="rounded p-1.5 text-blood/70 hover:text-blood hover:bg-blood/10 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -640,6 +750,205 @@ export default function StaffDashboard() {
           )}
         </div>
       </div>
+
+      {/* Edit Walk-in Donor Modal */}
+      {editingDonor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <div className="flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-blood" />
+                <h4 className="text-base font-bold text-bone">Edit Walk-in Donor</h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDonor(null)}
+                className="rounded-lg p-1 text-faint hover:text-bone transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {editDonorError && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-blood/40 bg-blood/10 p-3 text-xs text-bone">
+                <AlertCircle className="h-4 w-4 shrink-0 text-blood mt-0.5" />
+                <span>{editDonorError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateDonor} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-mute">
+                    Full Name <span className="text-blood">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editDonorName}
+                    onChange={(e) => setEditDonorName(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-line bg-raised/60 py-2 px-3 text-sm text-bone placeholder-faint focus:border-blood focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-mute">
+                    Phone Number <span className="text-blood">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    value={editDonorPhone}
+                    onChange={(e) => setEditDonorPhone(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-line bg-raised/60 py-2 px-3 text-sm text-bone placeholder-faint focus:border-blood focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-mute">
+                    Blood Group <span className="text-blood">*</span>
+                  </label>
+                  <select
+                    value={editDonorBloodGroup}
+                    onChange={(e) => setEditDonorBloodGroup(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-line bg-raised py-2 px-3 text-sm text-bone focus:border-blood focus:outline-none cursor-pointer"
+                  >
+                    {BLOOD_GROUPS.map((bg) => (
+                      <option key={bg.value} value={bg.value} className="bg-surface text-bone">
+                        {bg.label} ({bg.value})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-mute">
+                    City <span className="text-blood">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editDonorCity}
+                    onChange={(e) => setEditDonorCity(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-line bg-raised/60 py-2 px-3 text-sm text-bone placeholder-faint focus:border-blood focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-mute">
+                    Area / Street Address
+                  </label>
+                  <input
+                    type="text"
+                    value={editDonorArea}
+                    onChange={(e) => setEditDonorArea(e.target.value)}
+                    className="w-full rounded-xl border border-line bg-raised/60 py-2 px-3 text-sm text-bone placeholder-faint focus:border-blood focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-mute">
+                    Reset Donor Password <span className="text-faint">(Optional, leave blank to keep current)</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={editDonorPassword}
+                    onChange={(e) => setEditDonorPassword(e.target.value)}
+                    placeholder="Min 6 characters"
+                    className="w-full rounded-xl border border-line bg-raised/60 py-2 px-3 text-sm text-bone placeholder-faint focus:border-blood focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-line bg-raised/30 p-3">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editDonorAvailable}
+                    onChange={(e) => setEditDonorAvailable(e.target.checked)}
+                    className="h-4 w-4 rounded border-line bg-raised text-blood focus:ring-blood/50"
+                  />
+                  <span className="text-xs font-semibold text-bone">
+                    Donor is currently available for emergency requests
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingDonor(null)}
+                  className="rounded-lg border border-line bg-raised px-4 py-2 font-mono text-xs text-mute hover:text-bone transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editDonorSubmitting}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blood px-4 py-2 font-mono text-xs font-semibold text-white shadow hover:bg-blood-dark transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>{editDonorSubmitting ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Walk-in Donor Confirmation Modal */}
+      {donorToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3 border-b border-line pb-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-blood/40 bg-blood/10 text-blood">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-base font-bold text-bone">Delete Walk-in Donor</h4>
+                <p className="font-mono text-[11px] text-blood uppercase">Permanent Action</p>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs text-mute leading-relaxed">
+              <p>
+                Are you sure you want to permanently delete walk-in donor <strong className="text-bone font-semibold">{donorToDelete.name}</strong> ({donorToDelete.phone})?
+              </p>
+              <div className="rounded-lg border border-blood/30 bg-blood/10 p-3 text-[11px] text-bone">
+                ⚠️ This donor account and registration record will be permanently removed from the network.
+              </div>
+
+              {deleteDonorError && (
+                <div className="flex items-start gap-2 rounded-xl border border-blood/40 bg-blood/10 p-3 text-xs text-bone">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-blood mt-0.5" />
+                  <span>{deleteDonorError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDonorToDelete(null)}
+                disabled={deletingDonor}
+                className="rounded-lg border border-line bg-raised px-4 py-2 font-mono text-xs text-mute hover:text-bone transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteDonor}
+                disabled={deletingDonor}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blood px-4 py-2 font-mono text-xs font-semibold text-white shadow hover:bg-blood-dark transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{deletingDonor ? 'Deleting...' : 'Delete Donor'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

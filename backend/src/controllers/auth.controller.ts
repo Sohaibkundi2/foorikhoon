@@ -72,27 +72,51 @@ export const register = async (req: Request, res: Response) => {
 export const login = async (req: Request, res: Response) => {
 
     try {
-        const { email, password } = req.body
+        const { email, password, phone, identifier } = req.body
 
-        if (!email || !password) {
-            res.status(400).json({ message: 'Email and password are required' })
+        const loginIdentifier = ((identifier || email || phone || '') as string).trim()
+
+        if (!loginIdentifier || !password) {
+            res.status(400).json({ message: 'Email or phone number and password are required' })
             return
         }
-        const existUser = await prisma.user.findUnique({ where: { email } })
+
+        const isEmail = loginIdentifier.includes('@')
+        let existUser = null
+
+        if (isEmail) {
+            existUser = await prisma.user.findUnique({
+                where: { email: loginIdentifier.toLowerCase() },
+                include: { staffProfile: true }
+            })
+        } else {
+            existUser = await prisma.user.findFirst({
+                where: {
+                    OR: [
+                        { phone: loginIdentifier },
+                        { email: loginIdentifier.toLowerCase() }
+                    ]
+                },
+                include: { staffProfile: true }
+            })
+        }
 
         if (!existUser) {
             res.status(404).json({ message: 'User not found' })
             return
         }
 
-        const isPasswordValid = bcrypt.compareSync(password, existUser.password)
-
-        if (!isPasswordValid) {
-            res.status(400).json({ message: "password does not matched" })
+        if (existUser.role === 'STAFF' && existUser.staffProfile && existUser.staffProfile.isActive === false) {
+            res.status(403).json({ message: 'This staff account has been deactivated. Please contact your hospital administrator.' })
             return
         }
 
+        const isPasswordValid = bcrypt.compareSync(password, existUser.password)
 
+        if (!isPasswordValid) {
+            res.status(400).json({ message: "Invalid email/phone or password" })
+            return
+        }
 
         const token = jwt.sign(
             { userId: existUser.id, role: existUser.role },

@@ -77,6 +77,10 @@ export default function Navbar() {
     { href: '/admin/dashboard', label: 'Admin Console', hint: 'Platform overview', icon: Activity },
   ]
 
+  const staffLinks = [
+    { href: '/staff/dashboard', label: 'Staff Portal', hint: 'Register walk-in donors', icon: Activity },
+  ]
+
   const publicLinks = [
     { href: '/requests', label: 'Active Requests', hint: 'Current blood needs', icon: Search },
     { href: '/leaderboard', label: 'Leaderboard', hint: 'Top lifesavers in Pakistan', icon: Trophy },
@@ -86,6 +90,7 @@ export default function Navbar() {
   const navLinks = user?.role === 'DONOR' ? donorLinks
     : user?.role === 'HOSPITAL' ? hospitalLinks
     : user?.role === 'ADMIN' ? adminLinks
+    : user?.role === 'STAFF' ? staffLinks
     : publicLinks
 
   const slide = reduceMotion

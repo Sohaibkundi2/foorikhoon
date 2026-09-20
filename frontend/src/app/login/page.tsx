@@ -37,6 +37,7 @@ export default function LoginPage() {
       if (user.role === 'DONOR') router.push('/donor/dashboard')
       else if (user.role === 'HOSPITAL') router.push('/hospital/dashboard')
       else if (user.role === 'ADMIN') router.push('/admin/dashboard')
+      else if (user.role === 'STAFF') router.push('/staff/dashboard')
       else router.push('/')
 
     } catch (err: any) {
@@ -86,7 +87,7 @@ export default function LoginPage() {
                   htmlFor="login-email"
                   className="block font-mono text-[11px] uppercase tracking-wider text-mute"
                 >
-                  Email Address
+                  Email Address or Phone Number
                 </label>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-faint">
@@ -94,11 +95,11 @@ export default function LoginPage() {
                   </div>
                   <input
                     id="login-email"
-                    type="email"
-                    autoComplete="email"
+                    type="text"
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@example.com"
+                    placeholder="name@example.com or 03001234567"
                     required
                     className="w-full rounded-xl border border-line bg-raised/60 py-2.5 pl-10 pr-4 text-sm text-bone placeholder-faint transition-all focus:border-blood focus:bg-surface focus:outline-none focus:ring-1 focus:ring-blood/50"
                   />

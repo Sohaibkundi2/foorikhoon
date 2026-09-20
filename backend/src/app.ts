@@ -11,6 +11,7 @@ import donorRouter from './routes/donor.routes'
 import requestRouter from './routes/request.routes'
 import adminRouter from './routes/admin.routes'
 import mapRouter from './routes/map.routes'
+import staffRouter from './routes/staff.routes'
 
 /**
  * The Express app, with no side effects on import.
@@ -63,6 +64,7 @@ app.use('/api/donor', limiter, donorRouter)
 app.use('/api/requests', limiter, requestRouter)
 app.use('/api/admin', limiter, adminRouter)
 app.use('/api/map', limiter, mapRouter)
+app.use('/api/staff', limiter, staffRouter)
 
 app.get('/', (req, res) => {
   res.json({ message: 'ForiKhoon API running' })
