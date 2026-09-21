@@ -26,7 +26,14 @@ ForiKhoon bridges that gap with a platform that handles the full lifecycle of a 
 
 ## Key Features
 
-- Role-based access for donors, hospitals, and admins — public registration cannot create an admin account under any circumstances
+- **Role-based access for donors, hospitals, staff, and admins** — public registration cannot create an admin or staff account under any circumstances; strict provenance and role barriers are enforced at the database level
+- **Dedicated STAFF role for blood banks & clinic walk-in onboarding** — staff accounts are provisioned exclusively by verified hospitals or promoted by platform administrators (strict creator provenance invariant). Staff members register walk-in donors on-site, assign custom or auto-generated passwords, and view an instant printable/copyable credentials card for the donor. Staff can update contact details and blood groups or delete walk-in donor records with full cascade cleanup
+- **Dual-identifier authentication (Email or Phone Number)** — donors, staff, hospital representatives, and administrators can sign in across web and mobile using either their email address or their phone number (`0300...`)
+- **Hospital staff lifecycle & audit preservation** — hospitals can manage, edit, and deactivate their staff accounts. Deactivating staff prevents login while permanently preserving all historical walk-in donor registrations and candidate access records for administrator audit logs
+- **Comprehensive institutional audit trails** — dedicated audit tables track platform governance:
+  - `StaffDonorRegistration`: logs every walk-in donor registered by staff
+  - `CandidateListAccess`: logs every hospital viewing of donor contact details
+  - `RoleChangeLog`: logs administrator role transitions (`DONOR <-> STAFF`) with mandatory reason strings
 - **Reliability-weighted multi-factor scoring engine** — donor ranking is a deterministic weighted sum of blood compatibility, proximity, availability, and commitment score, computed by a Python Flask scoring microservice. The formula is explicit and auditable, not a trained model; nothing here learns from data
 - **Conservative compatibility matching with strict rare-type reservation** — donors are ranked using a compatible-donor matrix per blood group. This is deliberately narrower than textbook ABO/Rh compatibility: full universal-donor logic (O− to any recipient) is **not** implemented, because treating the scarcest types as universal substitutes drains them first. The matrix encodes a scarcity-management policy, not a claim of clinical correctness — any real deployment needs sign-off from a qualified transfusion service
 - **Strict rare-type reservation** — scarce types (O−, AB−) are matched only against requests for their own exact type; they are never used as cross-type substitutes for other blood groups, regardless of urgency
@@ -38,7 +45,7 @@ ForiKhoon bridges that gap with a platform that handles the full lifecycle of a 
 - **Commitment score reflects real outcomes, not just replies** — score increases only when a donor actually completes a donation, and decreases for both declines and no-shows (no-shows penalized more heavily, since they break trust after other donors were already excluded); score is clamped between 0 and 100
 - **Server-side status-transition validation** — Match and BloodRequest status changes are checked against explicit allowed-transition maps before being applied; a client cannot force an illegal state (e.g. skip straight to COMPLETED). MATCHED → EXPIRED is intentionally allowed, since a hospital must be able to cancel a request even after a donor has accepted
 - Donors ranked by blood compatibility, proximity, availability, and commitment score
-- Shortage prediction — predicts which blood groups will run low based on 30-day history
+- **Decoupled AI shortage prediction & resilient admin telemetry** — predicts blood group shortages based on 30-day trends. The AI request is completely decoupled from core platform data: core admin telemetry (`stats`, `users`, `hospitals`, `requests`, `staff`, `audit logs`) is fetched concurrently using `Promise.allSettled` with client-side statistical fallbacks, so an external AI service timeout or error never zeroes out or blocks dashboard statistics, and only the AI forecast workspace enters an isolated retryable error state
 - Request auto-expiry — PENDING requests expire after 24 hours via background job
 - Badge system — donors earn badges (First Blood, Lifesaver, Hero etc)
 - **Photo verification of donations (Cloudinary)** — a hospital cannot mark a request fulfilled without uploading a photo of the blood bag, which carries the donor's details printed on the label. The photo becomes the donor's proof that their blood was actually collected, visible in their match history and optionally on their hero certificate. Photos are stored on Cloudinary as `authenticated` assets and served only through server-signed URLs, so a leaked link cannot expose a donor's name and blood group to the public web
@@ -52,15 +59,14 @@ ForiKhoon bridges that gap with a platform that handles the full lifecycle of a 
 - **Hospital license verification gate** — unverified hospitals cannot create blood requests. Medical center accounts must be audited and verified by an administrator via their PMDC / Healthcare Commission registration license before emergency requisition broadcast privileges are unlocked.
 - **Forgot-password & secure reset flow** — automated self-service password recovery via Gmail SMTP (Nodemailer) with 15-minute SHA-256 hashed one-time tokens, automatic invalidation of stale tokens on new requests, user-enumeration protection, and dedicated isolated rate limiters.
 - **Profile password management & Danger Zone account deletion** — self-service password update with visibility toggles, plus GitHub-style irreversible account deletion requiring users to explicitly type `"delete"` to confirm.
-- **Atomic cascading deletions** — deleting a hospital account purges all associated blood requests, matches, inventory records, and credentials in a single atomic transaction; deleting a donor account cascades matches and profile records cleanly.
-- **Admin dashboard & user management** — platform administrators can review institutional license credentials, verify hospitals, inspect national platform telemetry, and delete malicious or compromised accounts (with self-deletion protection).
+- **Connection-pooler-safe sequential cascade deletion** — deleting an account sequentially unlinks all foreign keys across matches, requests, candidate accesses, audit logs, and inventory, eliminating interactive transaction timeouts under Neon PostgreSQL PgBouncer pooling.
+- **Admin dashboard & user governance** — platform administrators review institutional license credentials, verify hospitals, inspect national platform telemetry, manage role transitions (`DONOR <-> STAFF`), review audit logs, and purge compromised accounts with in-UI error banners.
 - Push notifications via Expo Push Service (production ready)
 - Offline support with cached data on mobile
 - Mobile responsive web + React Native mobile app
 - **Donor contact-sharing consent** — donors can opt in to sharing their name and phone number with a hospital once they accept a match, to help coordinate the actual donation. Off by default; contact info is only ever included in the hospital's data when the donor has explicitly enabled it and the match is accepted — never exposed otherwise, enforced server-side
 - **Hospital push notifications** — hospitals are notified the moment a donor accepts their request, including the donor's contact info if shared
 - **Multi-channel match notification with automatic email fallback** — when a donor is matched to a blood request, the backend automatically determines the optimal notification channel: donors with registered mobile device tokens receive instant Expo push notifications; donors without a push token (such as web browser users) automatically receive a rich fallback email via Gmail SMTP with hospital name, city, distance in km, urgency badge, and a direct link to accept or decline on `forikhoon.app`. Notification dispatch is asynchronous and non-blocking, ensuring match creation is never delayed.
-- **Fault-tolerant shortage prediction & admin dashboard resilience** — the shortage prediction endpoint automatically falls back to local statistical computation if the external Python ML service is unreachable, and the admin dashboard incorporates isolated query fault barriers with hydration protection so partial network issues never block administrator controls from rendering.
 - **Domain standardization (`forikhoon.app`)** — all web and mobile Hero Certificates, WhatsApp social sharing links, and transactional emails consistently target the official `https://forikhoon.app` domain.
 
 ---
@@ -123,11 +129,12 @@ Full deployment notes and real bugs found in production are in [`docs/DEPLOYMENT
 ## Documentation
 
 - [`docs/PROJECT_STRUCTURE.md`](./docs/PROJECT_STRUCTURE.md) — full repo layout, database models, request/match lifecycle, badge and commitment-score systems
-- [`docs/API.md`](./docs/API.md) — all API endpoints
-- [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) — EC2/Docker/nginx setup, real bugs found and fixed in production
+- [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) — end-to-end architectural specification, component topology, role security invariants, and database schema
+- [`docs/API.md`](./docs/API.md) — all REST API endpoints, query contracts, authentication guards, and response payloads
+- [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) — EC2/Docker/nginx setup, systemd automation, and production bug resolutions
 - [`docs/SCORING_ENGINE.md`](./docs/SCORING_ENGINE.md) — donor-matching algorithm and shortage-prediction internals
-- [`docs/TESTING.md`](./docs/TESTING.md) — test suites and defects the tests caught
-- [`docs/SECURITY.md`](./docs/SECURITY.md) — external audit findings and fixes
+- [`docs/TESTING.md`](./docs/TESTING.md) — unit, integration, and E2E test suites with regression invariants
+- [`docs/SECURITY.md`](./docs/SECURITY.md) — vulnerability audits, role-boundary validations, and security remediation
 
 ---
 

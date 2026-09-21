@@ -8,7 +8,13 @@ import {
   getUsers,
   getRequests,
   deleteHospital,
-  deleteUser
+  deleteUser,
+  updateUserRole,
+  getStaffMembers,
+  getStaffDonorRegistrations,
+  getCandidateListAccessLogs,
+  getRoleChangeLogs,
+  searchUsers
 } from '../controllers/admin.controller'
 
 const router = Router()
@@ -20,6 +26,13 @@ router.delete('/users/:id', deleteUser)
 router.get('/stats', getStats)
 router.get('/hospitals', getHospitals)
 router.put('/hospitals/:id/verify', verifyHospital)
+router.get('/users/search', searchUsers)
 router.get('/users', getUsers)
+router.patch('/users/:id/role', updateUserRole)
 router.get('/requests', getRequests)
+router.get('/staff', getStaffMembers)
+router.get('/audit/staff-registrations', getStaffDonorRegistrations)
+router.get('/audit/candidate-access', getCandidateListAccessLogs)
+router.get('/audit/role-changes', getRoleChangeLogs)
+
 export default router
