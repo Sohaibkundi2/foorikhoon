@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 
 export default function TrustVault() {
-  const [activeTab, setActiveTab] = useState<'photo' | 'hospital' | 'privacy'>('photo')
+  const [activeTab, setActiveTab] = useState<'hospital' | 'privacy'>('hospital')
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-surface/90 to-surface/40 p-5 sm:p-7 md:p-9 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)]">
@@ -39,23 +39,12 @@ export default function TrustVault() {
             Every match is <span className="font-serif italic font-normal text-blood">verified.</span>
           </h2>
           <p className="mt-1 max-w-xl text-xs sm:text-sm text-mute leading-relaxed">
-            Verified hospitals, donor privacy protection, and genuine photo proof of every donation.
+            Verified hospitals in Tank and donor privacy protection for every donation.
           </p>
         </div>
 
         {/* Mobile Tab Switcher */}
         <div className="flex rounded-xl border border-line bg-raised/80 p-1 self-start md:self-auto">
-          <button
-            onClick={() => setActiveTab('photo')}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              activeTab === 'photo'
-                ? 'bg-blood text-white shadow'
-                : 'text-mute hover:text-bone'
-            }`}
-          >
-            <Camera className="h-3.5 w-3.5" />
-            Photo Proof
-          </button>
           <button
             onClick={() => setActiveTab('hospital')}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
@@ -84,79 +73,7 @@ export default function TrustVault() {
       {/* Dynamic Tab Body */}
       <div className="mt-6">
         <AnimatePresence mode="wait">
-          {activeTab === 'photo' && (
-            <motion.div
-              key="photo"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
-              className="grid gap-6 lg:grid-cols-12 lg:items-center"
-            >
-              <div className="lg:col-span-7 space-y-3">
-                <div className="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-2.5 py-1 font-mono text-[11px] text-bone">
-                  <ScanLine className="h-3.5 w-3.5 text-blood" />
-                  Photo Proof of Blood Bag
-                </div>
-                <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-bone">
-                  Physical proof required for every completed donation.
-                </h3>
-                <p className="text-xs sm:text-sm leading-relaxed text-mute">
-                  Hospitals upload a photo of the blood bag upon collection. This unlocks your downloadable certificate and updates your reliability score.
-                </p>
-
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div className="rounded-xl border border-line bg-surface/60 p-3.5">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-blood">
-                      01 / Bag Photo
-                    </p>
-                    <p className="mt-1 text-xs text-mute">
-                      Staff uploads photo of the collected blood bag.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-line bg-surface/60 p-3.5">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-bone">
-                      02 / Hero Card
-                    </p>
-                    <p className="mt-1 text-xs text-mute">
-                      Donor receives an official lifesaver certificate.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Illustrated Verification Card */}
-              <div className="lg:col-span-5">
-                <div className="relative mx-auto max-w-sm rounded-xl border border-line bg-surface p-4 shadow-xl">
-                  <div className="flex items-center justify-between border-b border-line-soft pb-2.5">
-                    <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-bone">
-                      <ShieldCheck className="h-3.5 w-3.5 text-blood" /> Verified Donation
-                    </span>
-                    <span className="font-mono text-[10px] text-faint">#FK-9482</span>
-                  </div>
-
-                  <div className="mt-3 flex flex-col items-center justify-center rounded-lg border border-dashed border-blood/40 bg-blood-deep/15 py-6 text-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blood/20 text-blood">
-                      <FileCheck2 className="h-5 w-5" />
-                    </div>
-                    <p className="mt-2 font-mono text-xs font-semibold text-bone">
-                      Donation Verified: O−
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-mute">
-                      DHQ Teaching Hospital • Blood Bank
-                    </p>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-xs text-mute font-mono">
-                    <span>Status: Verified</span>
-                    <span className="text-blood font-semibold">+15 Pts</span>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'hospital' && (
+                    {activeTab === 'hospital' && (
             <motion.div
               key="hospital"
               initial={{ opacity: 0, y: 8 }}

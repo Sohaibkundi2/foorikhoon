@@ -1,6 +1,6 @@
 # ForiKhoon — Emergency Blood Network
 
-A full-stack blood donation platform connecting donors with hospitals across Pakistan in real time. Built as a Final Year Project at Gomal University, D.I. Khan.
+A full-stack blood donation platform connecting donors with hospitals in real time — recently adapted for local-area deployment in **Tank** (originally built for Pakistan-wide use as a Final Year Project at Gomal University, D.I. Khan).
 
 **Live demo:** [https://forikhoon.app](https://forikhoon.app)
 
@@ -48,9 +48,9 @@ ForiKhoon bridges that gap with a platform that handles the full lifecycle of a 
 - **Decoupled AI shortage prediction & resilient admin telemetry** — predicts blood group shortages based on 30-day trends. The AI request is completely decoupled from core platform data: core admin telemetry (`stats`, `users`, `hospitals`, `requests`, `staff`, `audit logs`) is fetched concurrently using `Promise.allSettled` with client-side statistical fallbacks, so an external AI service timeout or error never zeroes out or blocks dashboard statistics, and only the AI forecast workspace enters an isolated retryable error state
 - Request auto-expiry — PENDING requests expire after 24 hours via background job
 - Badge system — donors earn badges (First Blood, Lifesaver, Hero etc)
-- **Photo verification of donations (Cloudinary)** — a hospital cannot mark a request fulfilled without uploading a photo of the blood bag, which carries the donor's details printed on the label. The photo becomes the donor's proof that their blood was actually collected, visible in their match history and optionally on their hero certificate. Photos are stored on Cloudinary as `authenticated` assets and served only through server-signed URLs, so a leaked link cannot expose a donor's name and blood group to the public web
+- **Photo verification of donations (Cloudinary — being phased out from UI)** — the backend and hospital fulfillment workflow still support uploading a blood-bag photo stored on Cloudinary as an `authenticated` asset served via server-signed URLs. As part of simplifying the platform for local-area use, photo verification references and the **Photo Proof** tab have been removed from the landing page UI (`page.tsx`, `TrustVault.tsx`) as the first step toward full removal
 - **Hero certificates — shareable donation cards (web + mobile)** — when a hospital marks a request fulfilled, the donor is notified their donation was confirmed and can view a designed, downloadable/shareable certificate card (blood group, donation count, commitment score, badge earned, donation details, verification photo) directly from their match history. Shareable to WhatsApp and other apps via the native share sheet; downloadable as PNG on web, savable to photos on mobile
-- City-level heatmap showing blood demand across Pakistan
+- **Local-area focus (Tank)** — the web landing page, interactive demo simulator (`DHQ Hospital Tank`), Trust & Verification section, footer, and donor registration city prompt have been tailored for local emergency blood coordination in Tank, with the nationwide Pakistan activity heatmap removed from the landing page to keep the experience simpler and focused on the local community
 - Live public stats on landing page
 - Weekly heroes slider — showcases donors who donated this week
 - Donor leaderboard with city filter

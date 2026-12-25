@@ -167,12 +167,12 @@ function HeroInteractiveSimulator() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className="truncate font-semibold text-bone text-sm">DHQ Teaching Hospital</p>
+                      <p className="truncate font-semibold text-bone text-sm">DHQ Hospital Tank</p>
                       <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-blood" />
                     </div>
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-mute">
                       <MapPin className="h-3 w-3 shrink-0 text-blood" />
-                      Circular Road, DI Khan (2.4 km away)
+                      Tank City (1.8 km away)
                     </p>
                     <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px]">
                       <span className="text-blood font-medium">2 Blood Bags Needed</span>
@@ -199,7 +199,7 @@ function HeroInteractiveSimulator() {
                         <span>Accepted — Hospital Directions Ready</span>
                       </div>
                       <p className="text-[11px] text-mute leading-relaxed">
-                        After you donate, hospital staff takes a photo of the blood bag to confirm your donation (+10 reliability points) and give you your Hero Certificate.
+                        After you donate, hospital staff confirms your donation (+10 reliability points) and unlocks your Hero Certificate.
                       </p>
                     </div>
                   ) : (
@@ -293,7 +293,7 @@ export default function LandingPage() {
               <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-blood/30 bg-blood/[0.08] py-1 pl-2.5 pr-3.5 shadow-[0_0_15px_-3px_rgba(220,38,38,0.3)]">
                 <LiveDot />
                 <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-blood font-medium">
-                  Emergency Blood Network • Pakistan
+                  Emergency Blood Network • Tank
                 </span>
               </div>
 
@@ -305,7 +305,7 @@ export default function LandingPage() {
               </h1>
 
               <p className="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-mute">
-                Connecting verified Pakistani hospitals with nearby blood donors in real time. When a hospital needs blood urgently, nearby donors are alerted right away.
+                Connecting verified hospitals in Tank with nearby blood donors in real time. When a hospital needs blood urgently, nearby donors are alerted right away.
               </p>
 
               {/* Instant Donor Registration Card (Only donors register; hospitals login/verify) */}
@@ -356,7 +356,7 @@ export default function LandingPage() {
                     <ShieldCheck className="h-3.5 w-3.5 text-blood" /> Verified Hospitals Only
                   </span>
                   <span className="flex items-center gap-1">
-                    <Camera className="h-3.5 w-3.5 text-bone" /> Photo-Verified Donations
+                    <Lock className="h-3.5 w-3.5 text-bone" /> Privacy-First Matching
                   </span>
                 </div>
 
@@ -453,7 +453,7 @@ export default function LandingPage() {
       <LeaderboardPreview />
 
       {/* ---------------------------------------------------------------- PAKISTAN ACTIVITY HEATMAP --- */}
-      <section className="relative border-t border-line-soft bg-surface/20">
+      {/* <section className="relative border-t border-line-soft bg-surface/20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-18">
           <Reveal>
             <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -474,7 +474,7 @@ export default function LandingPage() {
             <Map />
           </Reveal>
         </div>
-      </section>
+      </section> */}
 
       {/* ---------------------------------------------------------------- HOW IT WORKS (PROTOCOL) --- */}
       <section className="relative border-t border-line-soft">
@@ -532,15 +532,15 @@ export default function LandingPage() {
                 <div>
                   <div className="flex items-center justify-between border-b border-line-soft pb-3 font-mono text-xs font-bold text-blood">
                     <span>03 / CONFIRMED DONATION</span>
-                    <Camera className="h-4 w-4 text-blood" />
+                    <FileCheck2 className="h-4 w-4 text-blood" />
                   </div>
                   <h3 className="mt-3 text-lg font-semibold text-bone">Donation Verified & Certificate</h3>
                   <p className="mt-1.5 text-xs text-mute leading-relaxed">
-                    The hospital confirms the donation with a photo of the blood bag. The donor receives a Hero Certificate and reliability points.
+                    The hospital confirms the completed donation. The donor receives a Hero Certificate and reliability points.
                   </p>
                 </div>
                 <div className="mt-4 font-mono text-[10px] text-faint border-t border-line-soft pt-2.5">
-                  Secure hospital photo verification
+                  Instant Hero Certificate & score update
                 </div>
               </div>
             </Reveal>
@@ -598,7 +598,7 @@ export default function LandingPage() {
               <span className="font-bold text-bone">Khoon</span>
             </span>
             <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-faint">
-              Emergency Blood Network • Pakistan
+              Emergency Blood Network • Tank
             </p>
           </div>
 

@@ -306,7 +306,7 @@ export default function RegisterPage() {
                         type="text"
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
-                        placeholder="e.g. Peshawar, DI Khan, Lahore"
+                        placeholder="e.g. Tank"
                         required
                         className="w-full rounded-xl border border-line bg-raised/60 py-2 px-3 text-sm text-bone focus:border-blood focus:outline-none"
                       />
